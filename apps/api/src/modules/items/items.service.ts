@@ -225,7 +225,11 @@ export class ItemsService {
     itemType: 'lost' | 'found',
     imageUrls: (string | { url: string; previewUrl?: string })[],
   ): Promise<ItemImage[]> {
-    const endpoint = process.env.API_URL || 'http://localhost:3001';
+    const endpoint = (
+      process.env.API_URL ||
+      process.env.RENDER_EXTERNAL_URL ||
+      'http://localhost:3001'
+    ).replace(/\/+$/, '');
     const images = await Promise.all(
       imageUrls.map(async (entry, index) => {
         let url = typeof entry === 'string' ? entry : entry.url;

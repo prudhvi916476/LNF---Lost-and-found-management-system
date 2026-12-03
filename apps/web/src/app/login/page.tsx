@@ -63,16 +63,18 @@ function LoginContent() {
       await login(emailValue, passwordValue, recaptchaToken || 'dev-recaptcha-token');
       router.push(redirect || '/dashboard');
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message;
-      if (err.response?.status === 401) {
-        setAuthError(msg || 'Invalid email or password. Please try again.');
-      } else {
-        // Fallback for dev mode
+      const rawMessage = err.response?.data?.message || err.message;
+      const msg = Array.isArray(rawMessage) ? rawMessage.join(', ') : rawMessage;
+
+      // Only fall back to devLogin locally when the API server is completely unreachable
+      if (process.env.NODE_ENV !== 'production' && !err.response) {
         devLogin({
           email: emailValue,
           fullName: emailValue.includes('@') ? emailValue.split('@')[0] : 'Developer User',
         });
         router.push(redirect || '/dashboard');
+      } else {
+        setAuthError(msg || 'Sign in failed. Please check your credentials and try again.');
       }
     } finally {
       setIsLoading(false);

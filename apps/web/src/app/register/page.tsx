@@ -4,7 +4,6 @@ import { useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Search, Mail, Lock, User, Phone, Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, CheckCircle2 } from 'lucide-react';
-import { useGoogleLogin } from '@react-oauth/google';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { useAuthStore } from '../../stores/authStore';
 import { GoogleButton } from '../../components/ui/google-button';
@@ -21,7 +20,7 @@ function RegisterContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirect = searchParams.get('redirect');
-  const { register, googleLogin } = useAuthStore();
+  const { register } = useAuthStore();
   const [formData, setFormData] = useState({ fullName: '', email: '', phone: '', password: '', confirmPassword: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -66,21 +65,6 @@ function RegisterContent() {
       setIsLoading(false);
     }
   };
-
-  const handleGoogleLogin = useGoogleLogin({
-    onSuccess: async (tokenResponse) => {
-      try {
-        setIsLoading(true);
-        await googleLogin(tokenResponse.access_token);
-        router.push(redirect || '/dashboard');
-      } catch (err: any) {
-        setError(err.response?.data?.message || 'Google signup failed. Please try again.');
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    onError: () => setError('Google signup failed. Please try again.'),
-  });
 
   const passwordStrength = () => {
     const p = formData.password;

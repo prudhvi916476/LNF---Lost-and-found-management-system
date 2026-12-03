@@ -143,7 +143,11 @@ export class MatchingService {
     const finderId = finder ? finder.id : userId;
 
     // 3. Create matching found item
-    const endpoint = this.configService.get('API_URL', 'http://localhost:3001');
+    const endpoint = (
+      this.configService.get('API_URL') ||
+      this.configService.get('RENDER_EXTERNAL_URL') ||
+      'http://localhost:3001'
+    ).replace(/\/+$/, '');
     const demoFound = this.foundItemRepo.create({
       userId: finderId,
       itemName: `${lostItem.brand || 'Apple'} ${lostItem.itemName}`,

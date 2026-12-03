@@ -12,6 +12,14 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
 
   const isProduction = process.env.NODE_ENV === 'production';
+  const configuredOrigins = (process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (isProduction && configuredOrigins.length === 0) {
+    logger.warn('FRONTEND_URL is not set in production. Allowing *.onrender.com origins as fallback.');
+  }
 
   // ─── Security Headers (Helmet) ───────────────────────────
   app.use(helmet({
@@ -24,7 +32,7 @@ async function bootstrap() {
             styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
             fontSrc: ["'self'", 'https://fonts.gstatic.com'],
             imgSrc: ["'self'", 'data:', 'https:'],
-            connectSrc: ["'self'", process.env.FRONTEND_URL || ''],
+            connectSrc: ["'self'", ...configuredOrigins],
             frameSrc: ["'self'", 'https://www.google.com'],  // reCAPTCHA iframes
             objectSrc: ["'none'"],
             upgradeInsecureRequests: [] as string[],
@@ -49,12 +57,25 @@ async function bootstrap() {
   app.use(hpp());  // Prevent HTTP Parameter Pollution
 
   // ─── CORS ───────────────────────────────────────────────
-  const allowedOrigin = isProduction
-    ? process.env.FRONTEND_URL
-    : (process.env.FRONTEND_URL || 'http://localhost:3000');
+  const devFallbackOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000'];
 
   app.enableCors({
-    origin: allowedOrigin,
+    origin: (origin, callback) => {
+      // Allow server-to-server / curl / health checks with no Origin header
+      if (!origin) return callback(null, true);
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+
+      if (configuredOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      if (!isProduction && devFallbackOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      if (isProduction && configuredOrigins.length === 0 && /^https:\/\/[a-z0-9-]+\.onrender\.com$/i.test(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-ID'],
@@ -104,8 +125,8 @@ async function bootstrap() {
   }
 
   const port = process.env.PORT || 3001;
-  await app.listen(port);
-  logger.log(`🚀 LNF API running on http://localhost:${port} [${process.env.NODE_ENV || 'development'}]`);
+  await app.listen(port, '0.0.0.0');
+  logger.log(`🚀 LNF API running on http://0.0.0.0:${port} [${process.env.NODE_ENV || 'development'}]`);
 }
 
 bootstrap();

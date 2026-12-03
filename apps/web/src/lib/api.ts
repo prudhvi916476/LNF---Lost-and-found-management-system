@@ -1,12 +1,13 @@
 import axios from 'axios';
 import { jwtDecode } from 'jwt-decode';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/+$/, '');
 
 export const api = axios.create({
   baseURL: `${API_URL}/api`,
   headers: { 'Content-Type': 'application/json' },
   withCredentials: true,
+  timeout: 60000,
 });
 
 // Request interceptor: attach JWT
@@ -89,8 +90,14 @@ export const authApi = {
     api.post('/auth/login', data),
   logout: () => api.post('/auth/logout'),
   getProfile: () => api.get('/auth/profile'),
-  googleAuth: (data: { email: string; fullName: string; googleId: string; avatarUrl?: string }) =>
-    api.post('/auth/google', data),
+  googleAuth: (data: {
+    email: string;
+    fullName: string;
+    googleId: string;
+    avatarUrl?: string;
+    accessToken?: string;
+    idToken?: string;
+  }) => api.post('/auth/google', data),
   forgotPassword: (data: { email: string; recaptchaToken: string }) =>
     api.post('/auth/forgot-password', data),
   resetPassword: (data: { token: string; newPassword: string; recaptchaToken: string }) =>

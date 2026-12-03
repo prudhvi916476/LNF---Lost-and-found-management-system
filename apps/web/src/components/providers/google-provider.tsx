@@ -1,8 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { GoogleOneTap } from '../google-one-tap';
+
+const GoogleAuthEnabledContext = createContext(false);
+
+export function useGoogleAuthEnabled(): boolean {
+  return useContext(GoogleAuthEnabledContext);
+}
 
 interface GoogleAuthProviderProps {
   children: React.ReactNode;
@@ -10,16 +16,26 @@ interface GoogleAuthProviderProps {
 }
 
 export function GoogleAuthProvider({ children, clientId }: GoogleAuthProviderProps) {
-  const hasValidClientId = !!clientId && clientId !== 'your-google-client-id';
+  const normalizedId = clientId?.trim() || '';
+  const hasValidClientId =
+    !!normalizedId &&
+    normalizedId !== 'your-google-client-id' &&
+    !normalizedId.startsWith('your-');
 
   if (!hasValidClientId) {
-    return <>{children}</>;
+    return (
+      <GoogleAuthEnabledContext.Provider value={false}>
+        {children}
+      </GoogleAuthEnabledContext.Provider>
+    );
   }
 
   return (
-    <GoogleOAuthProvider clientId={clientId}>
-      {children}
-      <GoogleOneTap />
-    </GoogleOAuthProvider>
+    <GoogleAuthEnabledContext.Provider value={true}>
+      <GoogleOAuthProvider clientId={normalizedId}>
+        {children}
+        <GoogleOneTap />
+      </GoogleOAuthProvider>
+    </GoogleAuthEnabledContext.Provider>
   );
 }

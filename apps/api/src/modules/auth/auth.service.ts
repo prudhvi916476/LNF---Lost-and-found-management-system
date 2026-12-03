@@ -77,6 +77,10 @@ export class AuthService {
       throw new UnauthorizedException('Account is deactivated');
     }
 
+    if (!user.passwordHash) {
+      throw new UnauthorizedException('This account uses Google Sign-In. Please continue with Google or reset your password.');
+    }
+
     const isPasswordValid = await bcrypt.compare(password, user.passwordHash);
     if (!isPasswordValid) {
       throw new UnauthorizedException('Invalid credentials');
@@ -105,21 +109,65 @@ export class AuthService {
   }
 
   async googleLogin(googleUser: {
-    email: string;
-    fullName: string;
-    googleId: string;
+    email?: string;
+    fullName?: string;
+    googleId?: string;
     avatarUrl?: string;
+    accessToken?: string;
+    idToken?: string;
   }): Promise<AuthTokens> {
+    let email = googleUser.email;
+    let fullName = googleUser.fullName;
+    let googleId = googleUser.googleId;
+    let avatarUrl = googleUser.avatarUrl;
+
+    // Verify Google token server-side when provided
+    if (googleUser.idToken) {
+      const res = await fetch(
+        `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(googleUser.idToken)}`,
+      );
+      if (!res.ok) {
+        throw new UnauthorizedException('Invalid Google ID token');
+      }
+      const tokenInfo = await res.json();
+      const expectedClientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+      if (expectedClientId && tokenInfo.aud && tokenInfo.aud !== expectedClientId) {
+        throw new UnauthorizedException('Google token audience mismatch');
+      }
+      email = tokenInfo.email || email;
+      fullName = tokenInfo.name || fullName;
+      googleId = tokenInfo.sub || googleId;
+      avatarUrl = tokenInfo.picture || avatarUrl;
+    } else if (googleUser.accessToken) {
+      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${googleUser.accessToken}` },
+      });
+      if (!res.ok) {
+        throw new UnauthorizedException('Invalid Google access token');
+      }
+      const userInfo = await res.json();
+      email = userInfo.email || email;
+      fullName = userInfo.name || fullName;
+      googleId = userInfo.sub || googleId;
+      avatarUrl = userInfo.picture || avatarUrl;
+    }
+
+    if (!email || !googleId) {
+      throw new BadRequestException('Google account email and ID are required');
+    }
+
+    const resolvedName = fullName || email.split('@')[0];
+
     let user = await this.userRepository.findOne({
-      where: { email: googleUser.email },
+      where: { email },
     });
 
     if (!user) {
       user = this.userRepository.create({
-        email: googleUser.email,
-        fullName: googleUser.fullName,
-        googleId: googleUser.googleId,
-        avatarUrl: googleUser.avatarUrl,
+        email,
+        fullName: resolvedName,
+        googleId,
+        avatarUrl,
         isVerified: true,
         role: 'user',
       });
@@ -130,11 +178,11 @@ export class AuthService {
       }
       let modified = false;
       if (!user.googleId) {
-        user.googleId = googleUser.googleId;
+        user.googleId = googleId;
         modified = true;
       }
-      if (googleUser.avatarUrl && !user.avatarUrl) {
-        user.avatarUrl = googleUser.avatarUrl;
+      if (avatarUrl && !user.avatarUrl) {
+        user.avatarUrl = avatarUrl;
         modified = true;
       }
       if (!user.isVerified) {

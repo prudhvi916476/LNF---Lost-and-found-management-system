@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
 
+const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/+$/, '');
+const wsUrl = (process.env.NEXT_PUBLIC_WS_URL || '').replace(/\/+$/, '');
+
 const securityHeaders = [
   {
     key: 'X-DNS-Prefetch-Control',
@@ -39,7 +42,7 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com",
       "img-src 'self' data: blob: https: http:",
-      "connect-src 'self' " + (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001') + " https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://maps.googleapis.com https://*.googleapis.com https://nominatim.openstreetmap.org wss: ws:",
+      "connect-src 'self' " + [apiUrl, wsUrl, 'https://*.onrender.com', 'wss://*.onrender.com'].filter(Boolean).join(' ') + " https://www.googleapis.com https://oauth2.googleapis.com https://accounts.google.com https://maps.googleapis.com https://*.googleapis.com https://nominatim.openstreetmap.org wss: ws:",
       "frame-src 'self' https://www.google.com https://accounts.google.com",
       "object-src 'none'",
       "base-uri 'self'",
@@ -62,9 +65,9 @@ const nextConfig: NextConfig = {
   // Redirect trailing slash for consistency
   trailingSlash: false,
 
-  // Power redirects: enforce HTTPS in production
+  // Enforce HTTPS only when an explicit domain is configured
   async redirects() {
-    if (process.env.NODE_ENV !== 'production') return [];
+    if (process.env.NODE_ENV !== 'production' || !process.env.NEXT_PUBLIC_DOMAIN) return [];
     return [
       {
         source: '/:path*',

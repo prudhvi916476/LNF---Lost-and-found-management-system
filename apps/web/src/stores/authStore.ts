@@ -144,6 +144,7 @@ export const useAuthStore = create<AuthState>((set) => ({
         fullName,
         googleId,
         avatarUrl,
+        ...(isJwt ? { idToken: tokenOrCredential } : { accessToken: tokenOrCredential }),
       });
 
       const tokens = data.data;

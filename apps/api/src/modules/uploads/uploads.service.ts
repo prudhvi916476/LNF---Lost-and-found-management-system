@@ -63,7 +63,11 @@ export class UploadsService {
       this.logger.error('Failed to generate negative preview in uploadFile', err);
     }
 
-    const endpoint = this.configService.get('API_URL', 'http://localhost:3001');
+    const endpoint = (
+      this.configService.get('API_URL') ||
+      this.configService.get('RENDER_EXTERNAL_URL') ||
+      'http://localhost:3001'
+    ).replace(/\/+$/, '');
     const url = `${endpoint}/api/uploads/${filename}`;
     const previewUrl = fs.existsSync(previewPath)
       ? `${endpoint}/api/uploads/previews/${previewFilename}`
@@ -109,7 +113,11 @@ export class UploadsService {
       .jpeg({ quality: 85 })
       .toFile(previewPath);
 
-    const endpoint = this.configService.get('API_URL', 'http://localhost:3001');
+    const endpoint = (
+      this.configService.get('API_URL') ||
+      this.configService.get('RENDER_EXTERNAL_URL') ||
+      'http://localhost:3001'
+    ).replace(/\/+$/, '');
     const originalUrl = `${endpoint}/api/uploads/${originalFilename}`;
     const previewUrl = `${endpoint}/api/uploads/previews/${previewFilename}`;
 

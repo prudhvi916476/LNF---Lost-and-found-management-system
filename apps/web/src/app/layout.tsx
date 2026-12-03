@@ -19,11 +19,16 @@ export const metadata: Metadata = {
   },
 };
 
+export const dynamic = 'force-dynamic';
+
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const googleClientId =
+    (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID || '').trim();
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -33,7 +38,7 @@ export default function RootLayout({
         <meta httpEquiv="X-Content-Type-Options" content="nosniff" />
       </head>
       <body className="min-h-screen bg-surface-50 text-surface-900 antialiased">
-        <GoogleAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || 'your-google-client-id'}>
+        <GoogleAuthProvider clientId={googleClientId}>
           {children}
           {/* Cookie consent banner — renders after hydration, outside all page layouts */}
           <CookieConsent />
